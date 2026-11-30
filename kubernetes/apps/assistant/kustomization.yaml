@@ -1,7 +1,7 @@
-# assistant-mcp(옛 spending-mcp): 개인 카드 지출 관리 MCP 서버의 데이터베이스.
-# 지금은 전용 PostgreSQL 만 있다. 클러스터 안에서는 postgres.assistant:5432,
-# Tailscale 안에서는 assistant-db.thatsmycodename.com:443 (TLS 필수, ingressroute.yaml).
-# 시크릿: assistant-secrets.sops.yaml (POSTGRES_PASSWORD).
+# assistant-mcp(옛 spending-mcp): 개인 비서 MCP 서버(지출, 일기, 운동)와 전용 PostgreSQL.
+# 서버: deployment.yaml. https://assistant.thatsmycodename.com/mcp (Cloudflare Tunnel 로 공개, Authentik OAuth 토큰 필요).
+# DB: 클러스터 안에서는 postgres.assistant:5432, Tailscale 안에서는 assistant-db.thatsmycodename.com:443 (TLS 필수, ingressroute.yaml).
+# 시크릿: assistant-secrets.sops.yaml (POSTGRES_PASSWORD, DATABASE_URL, OIDC_CLIENT_SECRET: Authentik 과 Claude 커넥터용).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: assistant
@@ -10,5 +10,6 @@ resources:
   - statefulset.yaml
   - service.yaml
   - ingressroute.yaml
+  - deployment.yaml
 generators:
   - secret-generator.yaml

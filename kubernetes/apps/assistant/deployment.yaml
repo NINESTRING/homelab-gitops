@@ -1,0 +1,89 @@
+# assistant-mcp 서버. 인터넷에는 Cloudflare Tunnel 로만 나간다: https://assistant.thatsmycodename.com/mcp
+# (infrastructure/cloudflared/config.yaml. Traefik 을 거치지 않으므로 Ingress 가 없다).
+# 액세스 토큰은 Authentik 의 assistant-mcp 프로바이더가 발급한다 (terraform/20-authentik/assistant-mcp.tf).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assistant-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: assistant-mcp
+  template:
+    metadata:
+      labels:
+        app: assistant-mcp
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # node 이미지의 node 사용자
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # 스키마 마이그레이션. 이미 적용된 것은 건너뛰므로 매 기동마다 돌려도 된다.
+        - name: migrate
+          image: ghcr.io/ninestring/assistant-mcp:2026.11.30.1
+          command: [node, dist/migrate.js]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: assistant-secrets, key: DATABASE_URL } }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: assistant-mcp
+          # 공개 GHCR 패키지 (pull secret 없음). 태그는 YYYY.MM.DD.N.
+          # assistant-mcp 레포의 Image 워크플로(deploy job)가 빌드 직후 이 파일의 태그를 고쳐 main 에 푸시한다.
+          # initContainer 의 태그도 같은 sed 로 함께 바뀐다. 형식을 바꾸면 그쪽 sed 도 고친다.
+          image: ghcr.io/ninestring/assistant-mcp:2026.11.30.1
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: assistant-secrets, key: DATABASE_URL } }
+            - name: MCP_RESOURCE
+              value: https://assistant.thatsmycodename.com/mcp
+            # cloudflared 는 원래 Host 헤더를 그대로 넘긴다
+            - name: MCP_ALLOWED_HOSTS
+              value: assistant.thatsmycodename.com
+            # 토큰의 iss 와 끝의 / 까지 같아야 한다 (Claude 가 로그인하는 공개 호스트 기준)
+            - name: OIDC_ISSUER
+              value: https://login.thatsmycodename.com/application/o/assistant-mcp/
+            # 서명 키는 클러스터 안에서 바로 받는다 (issuer 와 호스트가 달라도 같은 키다)
+            - name: OIDC_JWKS_URL
+              value: http://authentik-server.authentik.svc.cluster.local/application/o/assistant-mcp/jwks/
+            # Authentik 액세스 토큰의 aud 는 client_id, 헤더 typ 는 JWT (RFC 9068 의 at+jwt 가 아님)
+            - name: OIDC_AUDIENCE
+              value: assistant-mcp
+            - name: OIDC_TOKEN_TYPE
+              value: JWT
+          # health 엔드포인트가 없어 TCP 로 본다
+          readinessProbe:
+            tcpSocket: { port: http }
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 15
+          resources:
+            requests: { cpu: 10m, memory: 96Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: assistant-mcp
+spec:
+  selector:
+    app: assistant-mcp
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
