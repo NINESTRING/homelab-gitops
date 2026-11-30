@@ -55,9 +55,9 @@ spec:
             # 토큰의 iss 와 끝의 / 까지 같아야 한다 (Claude 가 로그인하는 공개 호스트 기준)
             - name: OIDC_ISSUER
               value: https://login.thatsmycodename.com/application/o/assistant-mcp/
-            # 서명 키는 클러스터 안에서 바로 받는다 (issuer 와 호스트가 달라도 같은 키다)
+            # 서명 키. 검증기가 https 만 받아서(http 는 loopback 만) 클러스터 안 Service 주소가 아니라 공개 호스트로 받는다
             - name: OIDC_JWKS_URL
-              value: http://authentik-server.authentik.svc.cluster.local/application/o/assistant-mcp/jwks/
+              value: https://login.thatsmycodename.com/application/o/assistant-mcp/jwks/
             # Authentik 액세스 토큰의 aud 는 client_id, 헤더 typ 는 JWT (RFC 9068 의 at+jwt 가 아님)
             - name: OIDC_AUDIENCE
               value: assistant-mcp

@@ -15,11 +15,13 @@ ingress:
   - hostname: thatsmycodename.com
     service: http://site.site.svc.cluster.local:80
   # Authentik 의 공개 로그인 호스트. Claude 커넥터(assistant-mcp)의 OAuth 로그인에 필요한 경로만 연다:
-  # OAuth/OIDC 엔드포인트, 로그인 플로우 화면과 그 화면이 부르는 API, 정적 파일.
-  # 관리자 화면(/if/admin), 사용자 화면(/if/user), 나머지 API 는 아래 404 로 떨어진다 (관리는 Tailscale 의 auth.<도메인>).
-  # 로그인 화면이 다른 API 를 부르다 막히면 브라우저 개발자 도구에서 404 난 경로를 확인해 여기에 추가한다.
+  #   OAuth 엔드포인트(authorize, token, userinfo, revoke)와 assistant-mcp 프로바이더의 discovery/JWKS,
+  #   로그인(default-authentication-flow)과 승인(default-provider-authorization-implicit-consent) 플로우의 화면과 실행 API,
+  #   그 화면이 부르는 설정 API 두 개, 정적 파일.
+  # 다른 프로바이더, 다른 플로우, 관리자/사용자 화면, 나머지 API 는 아래 404 로 떨어진다 (관리는 Tailscale 의 auth.<도메인>).
+  # 로그인 화면이 다른 경로를 부르다 막히면 브라우저 개발자 도구에서 404 난 경로를 확인해 여기에 추가한다.
   - hostname: login.thatsmycodename.com
-    path: ^/(application/o/|if/flow/|api/v3/flows/executor/|api/v3/root/config/$|api/v3/core/brands/current/$|static/|media/)
+    path: ^/(application/o/(authorize|token|userinfo|revoke|assistant-mcp)/|(if/flow|api/v3/flows/executor)/(default-authentication-flow|default-provider-authorization-implicit-consent)/|api/v3/(root/config|core/brands/current)/$|static/)
     service: http://authentik-server.authentik.svc.cluster.local:80
   # assistant-mcp 서버 (/mcp, /.well-known/oauth-protected-resource). 인증은 서버가 액세스 토큰으로 직접 한다.
   - hostname: assistant.thatsmycodename.com
