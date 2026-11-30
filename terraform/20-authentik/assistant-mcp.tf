@@ -17,6 +17,7 @@ locals {
     "spending:read", "spending:write",
     "diary:read", "diary:write",
     "workouts:read", "workouts:write",
+    "schedules:read", "schedules:write",
   ])
 }
 
@@ -52,7 +53,7 @@ resource "authentik_application" "assistant" {
   slug              = "assistant-mcp"
   protocol_provider = authentik_provider_oauth2.assistant.id
   meta_launch_url   = "blank://blank" # 브라우저로 여는 앱이 아니라 사용자 화면에 띄우지 않는다
-  meta_description  = "Claude 커넥터 (지출, 일기, 운동)"
+  meta_description  = "Claude 커넥터 (지출, 일기, 운동, 일정)"
 }
 
 # 바인딩이 없는 앱은 모든 사용자에게 열린다. admins 그룹만 로그인할 수 있게 묶는다.

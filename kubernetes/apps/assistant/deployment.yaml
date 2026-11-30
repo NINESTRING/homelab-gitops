@@ -65,6 +65,12 @@ spec:
               value: assistant-mcp
             - name: OIDC_TOKEN_TYPE
               value: JWT
+            # 일정 알림 (1분마다 확인). 둘 중 하나라도 비어 있으면 알림만 꺼지고 서버는 뜬다 (schedule reminders are off 경고).
+            # 토큰은 sops kubernetes/apps/assistant/assistant-secrets.sops.yaml 로 넣는다.
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom: { secretKeyRef: { name: assistant-secrets, key: TELEGRAM_BOT_TOKEN } }
+            - name: TELEGRAM_CHAT_ID
+              valueFrom: { secretKeyRef: { name: assistant-secrets, key: TELEGRAM_CHAT_ID } }
           # 헬스체크 전용 엔드포인트가 없어 인증 없이 200 을 주는 보호 리소스 메타데이터로 본다 (/mcp 는 토큰 없으면 401).
           # 지금은 Host 를 검사하지 않는 경로지만, 검사가 생겨도 거부되지 않도록 공개 호스트를 넣는다.
           readinessProbe:
