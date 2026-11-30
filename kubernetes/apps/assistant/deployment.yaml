@@ -45,6 +45,8 @@ spec:
             - name: http
               containerPort: 3000
           env:
+            - name: NODE_ENV   # 이미지 기본값과 같다. JSON 로그가 이 값에 달려 있어 명시한다
+              value: production
             - name: DATABASE_URL
               valueFrom: { secretKeyRef: { name: assistant-secrets, key: DATABASE_URL } }
             - name: MCP_RESOURCE
@@ -63,15 +65,21 @@ spec:
               value: assistant-mcp
             - name: OIDC_TOKEN_TYPE
               value: JWT
-          # health 엔드포인트가 없어 TCP 로 본다
+          # 헬스체크 전용 엔드포인트가 없어 인증 없이 200 을 주는 보호 리소스 메타데이터로 본다 (/mcp 는 토큰 없으면 401).
+          # 지금은 Host 를 검사하지 않는 경로지만, 검사가 생겨도 거부되지 않도록 공개 호스트를 넣는다.
           readinessProbe:
-            tcpSocket: { port: http }
+            httpGet: &probe
+              path: /.well-known/oauth-protected-resource/mcp
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: assistant.thatsmycodename.com
           livenessProbe:
-            tcpSocket: { port: http }
+            httpGet: *probe
             initialDelaySeconds: 15
           resources:
-            requests: { cpu: 10m, memory: 96Mi }
-            limits: { memory: 384Mi }
+            requests: { cpu: 50m, memory: 128Mi }   # 실사용 약 5m / 72Mi (2026-11-30)
+            limits: { memory: 256Mi }
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
