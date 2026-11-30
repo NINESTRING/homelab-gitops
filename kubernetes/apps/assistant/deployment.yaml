@@ -24,7 +24,7 @@ spec:
       initContainers:
         # 스키마 마이그레이션. 이미 적용된 것은 건너뛰므로 매 기동마다 돌려도 된다.
         - name: migrate
-          image: ghcr.io/ninestring/assistant-mcp:2026.11.30.1
+          image: ghcr.io/ninestring/assistant-mcp:2026.11.30.2
           command: [node, dist/migrate.js]
           env:
             - name: DATABASE_URL
@@ -40,7 +40,7 @@ spec:
           # 공개 GHCR 패키지 (pull secret 없음). 태그는 YYYY.MM.DD.N.
           # assistant-mcp 레포의 Image 워크플로(deploy job)가 빌드 직후 이 파일의 태그를 고쳐 main 에 푸시한다.
           # initContainer 의 태그도 같은 sed 로 함께 바뀐다. 형식을 바꾸면 그쪽 sed 도 고친다.
-          image: ghcr.io/ninestring/assistant-mcp:2026.11.30.1
+          image: ghcr.io/ninestring/assistant-mcp:2026.11.30.2
           ports:
             - name: http
               containerPort: 3000
