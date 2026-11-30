@@ -57,3 +57,19 @@ resource "cloudflare_dns_record" "apex" {
   proxied = true
   comment = "개인 사이트 → Cloudflare Tunnel. Terraform 00-foundation 관리"
 }
+
+# 터널로 공개하는 서브도메인. 앱 Ingress 가 없으므로(cloudflared 가 Service 로 직접 보낸다) external-dns 가 아니라 여기서 만든다.
+# 경로 제한과 라우팅은 kubernetes/infrastructure/cloudflared/config.yaml.
+#   login:     Authentik 의 공개 로그인 호스트 (assistant-mcp 의 OAuth). 관리자 화면은 열지 않는다
+#   assistant: assistant-mcp 서버
+resource "cloudflare_dns_record" "tunnel" {
+  for_each = toset(["login", "assistant"])
+
+  zone_id = local.zone_id
+  name    = "${each.key}.${var.domain}"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
+  ttl     = 1
+  proxied = true
+  comment = "${each.key} → Cloudflare Tunnel. Terraform 00-foundation 관리"
+}

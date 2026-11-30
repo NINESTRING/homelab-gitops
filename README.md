@@ -164,7 +164,8 @@ velero restore create --from-backup <name> --include-namespaces whoami
 | `terraform/20-authentik/homepage.tf` | Homepage proxy 프로바이더/앱 → 내장 Outpost |
 | `kubernetes/apps/site` | 개인 사이트 `https://thatsmycodename.com` (로그인 없음, Cloudflare Tunnel 로 인터넷에 공개). 소스와 이미지 빌드는 [thatsmycodename.com](https://github.com/NINESTRING/thatsmycodename.com) 레포. 사이트 레포 main 에 푸시하면 그쪽 Image 워크플로가 이미지를 빌드한 뒤 이 레포의 `deployment.yaml` 태그를 올려 main 에 직접 푸시(`site: deploy <버전>`) → Argo CD 배포. 푸시 권한은 이 레포의 쓰기 deploy key `site-image-bump` (개인 키는 사이트 레포 시크릿 `GITOPS_DEPLOY_KEY`). Renovate 는 이 이미지를 건드리지 않는다 |
 | `kubernetes/apps/umami` | Umami 웹 분석(쿠키 없음) + 전용 PostgreSQL. 대시보드 `https://umami.thatsmycodename.com` (Tailscale 전용, 자체 로그인: 사용자 `admin`, 비밀번호는 `sops -d kubernetes/apps/umami/umami-secrets.sops.yaml` 의 `UMAMI_ADMIN_PASSWORD`). 개인 사이트의 방문을 모은다: 사이트 레이아웃의 `<script src="/script.js" data-website-id=...>` → Cloudflare Tunnel 이 `thatsmycodename.com/script.js`, `/api/send` 두 경로만 Umami 로 보냄(`infrastructure/cloudflared/config.yaml`). 방문자 IP/국가는 Cloudflare 헤더(`CF-Connecting-IP`, `CF-IPCountry`)에서 읽는다 |
-| `kubernetes/apps/assistant` | [assistant-mcp](https://github.com/NINESTRING/assistant-mcp)(옛 spending-mcp. 개인 지출 관리 MCP 서버) 전용 PostgreSQL 18. DB/사용자 `assistant`, 비밀번호는 `sops -d kubernetes/apps/assistant/assistant-secrets.sops.yaml` 의 `POSTGRES_PASSWORD`. 클러스터 안에서는 `postgres.assistant:5432`, Tailscale 안에서는 `postgres://assistant:<비밀번호>@assistant-db.thatsmycodename.com:443/assistant?sslmode=require` (Traefik `IngressRouteTCP` 가 443 에서 SNI 로 골라 TLS 를 끝낸다. TLS 없이는 붙을 수 없다. DNS 는 external-dns 의 `traefik-proxy` 소스) |
+| `kubernetes/apps/assistant` | [assistant-mcp](https://github.com/NINESTRING/assistant-mcp)(옛 spending-mcp. 지출, 일기, 운동을 다루는 개인 비서 MCP 서버)와 전용 PostgreSQL 18. **서버**: `https://assistant.thatsmycodename.com/mcp` (Cloudflare Tunnel 로 공개, Traefik 미경유). Claude 웹/모바일의 커스텀 커넥터로 붙는다. 로그인은 Authentik(`terraform/20-authentik/assistant-mcp.tf`, 아래 공개 로그인 호스트), 서버는 액세스 토큰(JWT, `aud=assistant-mcp`, `iss=https://login.thatsmycodename.com/application/o/assistant-mcp/`)만 검증한다. 이미지는 assistant-mcp 레포의 Image 워크플로가 빌드한 뒤 `deployment.yaml` 태그를 올려 main 에 직접 푸시(`assistant: deploy <버전>`, deploy key `assistant-image-bump`). 마이그레이션은 initContainer. **DB**: DB/사용자 `assistant`, 비밀번호는 `sops -d kubernetes/apps/assistant/assistant-secrets.sops.yaml` 의 `POSTGRES_PASSWORD`. 클러스터 안에서는 `postgres.assistant:5432`, Tailscale 안에서는 `postgres://assistant:<비밀번호>@assistant-db.thatsmycodename.com:443/assistant?sslmode=require` (Traefik `IngressRouteTCP` 가 443 에서 SNI 로 골라 TLS 를 끝낸다. TLS 없이는 붙을 수 없다. DNS 는 external-dns 의 `traefik-proxy` 소스) |
+| 공개 로그인 호스트 `login.thatsmycodename.com` | Authentik 을 인터넷에 여는 별도 호스트 (assistant-mcp 의 OAuth 로그인용). `auth.thatsmycodename.com` 은 그대로 Tailscale 전용이고 기존 앱(Argo CD, Grafana, forward auth)은 그쪽을 쓴다. 터널은 OAuth 엔드포인트, 로그인 플로우 화면, 정적 파일만 통과시키고 관리자 화면과 나머지 API 는 404 (`infrastructure/cloudflared/config.yaml`). DNS 는 `00-foundation/cloudflare.tf` 의 `tunnel`. 공개 전제로 로그인 MFA 를 강제한다 (`terraform/20-authentik/mfa.tf`, 기기가 없으면 로그인 거부. 잠겼을 때 복구 방법도 그 파일에). Claude 커넥터: Client ID `assistant-mcp`, Client Secret 은 `assistant-secrets.sops.yaml` 의 `OIDC_CLIENT_SECRET` |
 
 ### 앱 추가 템플릿
 
@@ -183,8 +184,8 @@ PR 하나에 아래를 담으면 끝난다.
    `infrastructure/cloudflared/config.yaml` 의 ingress 에 `hostname` → Service 규칙을 추가하고, 그 호스트의 DNS 를
    `<tunnel_id>.cfargotunnel.com` (프록시 켬) 으로 돌린다. 루트 도메인은 external-dns 가 소유 표시 TXT 를 만들 수 없어
    Terraform 이 관리한다 (`00-foundation/cloudflare.tf` 의 `apex`, Ingress 에는 `external-dns.kubernetes.io/controller: terraform`).
-   서브도메인은 앱 Ingress 의 `external-dns.kubernetes.io/target` 을 터널 주소로 바꾸고
-   `external-dns.kubernetes.io/cloudflare-proxied: "true"` 를 다는 방식이 될 텐데, 아직 써 보지 않았다.
+   서브도메인도 지금은 Terraform 이 만든다 (`00-foundation/cloudflare.tf` 의 `tunnel` 에 이름 추가). 터널로 직접 보내는 앱은
+   Ingress 가 없어 external-dns 가 볼 것이 없기 때문이다.
    forward auth 미들웨어는 Traefik 에 있으므로 터널로 직접 내보내는 앱에는 걸리지 않는다
 
 Homepage 설정 변경: `kubernetes/apps/homepage/config/*.yaml` 수정 후 커밋. configMapGenerator 해시가 바뀌어 Pod 가 자동 재시작된다.
