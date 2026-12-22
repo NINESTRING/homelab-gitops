@@ -2,9 +2,11 @@ controller:
   type: deployment
   replicas: 1
 alloy:
+  # 192Mi 에서는 limit 에 붙어 페이지 캐시 스래싱이 났다 (2026-12-21 측정: anon 65Mi +
+  # file 123Mi 로 꽉 참, 초당 약 2.3만 페이지 refault). external-dns 와 같은 증상.
   resources:
-    requests: { cpu: 20m, memory: 64Mi }
-    limits: { memory: 192Mi }
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 384Mi }
   configMap:
     create: true
     content: |
