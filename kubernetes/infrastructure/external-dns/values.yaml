@@ -20,6 +20,8 @@ interval: 1m
 # 64Mi 에서는 limit 에 붙어 페이지 캐시를 계속 버리고 다시 읽었다 (2026-12-21 측정:
 # 사용 63.7Mi, 초당 약 2.5만 페이지 refault, liveness 타임아웃으로 재시작 15회).
 # OOM kill 없이 느려지기만 하므로 파드 상태로는 안 보인다.
+# 128Mi 에서는 스래싱은 멈췄지만 사용 127Mi(anon 15Mi + 파일 캐시 110Mi)로 여유가
+# 없었다 (2026-12-22 측정). 조금만 늘어도 재발하므로 192Mi 로 둔다.
 resources:
   requests: { cpu: 10m, memory: 64Mi }
-  limits: { memory: 128Mi }
+  limits: { memory: 192Mi }
