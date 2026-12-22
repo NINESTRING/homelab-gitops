@@ -17,6 +17,9 @@ txtOwnerId: homelab
 txtPrefix: externaldns-  # CNAME 과 같은 이름의 TXT 는 만들 수 없으므로 접두사 필요
 interval: 1m
 # Cloudflare 프록시(주황 구름)는 기본 꺼짐. 켜려면 extraArgs: [--cloudflare-proxied]
+# 64Mi 에서는 limit 에 붙어 페이지 캐시를 계속 버리고 다시 읽었다 (2026-12-21 측정:
+# 사용 63.7Mi, 초당 약 2.5만 페이지 refault, liveness 타임아웃으로 재시작 15회).
+# OOM kill 없이 느려지기만 하므로 파드 상태로는 안 보인다.
 resources:
-  requests: { cpu: 10m, memory: 32Mi }
-  limits: { memory: 64Mi }
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 128Mi }
