@@ -20,14 +20,14 @@ jobs:
       matrix:
         dir: [terraform/00-foundation, terraform/10-cluster-bootstrap, terraform/20-authentik]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: 디렉터리에 .tf 가 있는지 확인
         id: has_tf
         run: |
           if ls ${{ matrix.dir }}/*.tf >/dev/null 2>&1; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
         if: steps.has_tf.outputs.yes == 'true'
 
       - name: terraform fmt -check
